@@ -8,6 +8,16 @@ export function equipmentCosts(level){
  return Array.from({length:30},(_,s)=>equipmentBaseCost(level,s));
 }
 export function equipmentBaseCost(level,star){return star<15?(Math.floor(star/5)+1)*10:Math.max(1,Math.round(level**3*(star+1)**2.7/200000000));}
+// GMS v269 cost coefficients, from AngeloTadeucci/starforcing-calc/rates.js.
+export function heroicCosts(level){
+ if(!Number.isInteger(level)||level<1||level>300)throw Error('装备等级须为 1–300 的整数。');
+ const l=Math.floor(level/10)*10;
+ return Array.from({length:30},(_,s)=>{
+  const divisor=s<10?2500:s<15?[40000,22000,15000,11000,7500][s-10]:20000;
+  const multiplier=({17:4/3,18:20/7,19:40/9,21:8/5})[s]??1;
+  return 100*Math.round(l**3*(s+1)**(s<10?1:2.7)*multiplier/divisor+10);
+ });
+}
 export function maxStars(level){return level<95?5:level<108?8:level<118?10:level<128?15:level<138?20:30;}
 export const equipment160Costs=[10,10,10,10,10,20,20,20,20,20,30,30,30,30,30,37,43,50,58,67,76,86];
 export const defaultCosts=[1,1,1,1,1,1,1,1,1,1,1,1,1,1,2,4,4,5,6,7,8,9];
@@ -24,11 +34,12 @@ export function rate(star,mode=1,safeguard=false,destructionEvent=false){
  const odds=baseRate(star,mode,safeguard);
  return destructionEvent&&star<=21?{...odds,destroy:odds.destroy*.7}:odds;
 }
-export function attemptCost(star,costs,mode=1,safeguard=false,profile='badge',rounding='nearest'){
- if(profile==='equipment160'||profile==='equipment'){
+export function attemptCost(star,costs,mode=1,safeguard=false,profile='badge',rounding='nearest',mesoDiscount=false){
+ if(profile==='equipment160'||profile==='equipment'||profile==='heroic'){
   const multiplier=star<15||star>=22?1:star<=17?(safeguard?3:[1,1.5,2.5][Math.min(mode,3)-1]):[1,2,3.5,6.5][mode-1];
   const round=rounding==='ceil'?Math.ceil:rounding==='nearest'?Math.round:Math.floor;
-  return round(costs[star]*multiplier);
+  const effective=profile==='heroic'&&mesoDiscount?(star>=15&&star<=17&&safeguard?2.7:multiplier*.7):multiplier;
+  return round(costs[star]*effective);
  }
  if(star<15)return costs[star];
  if(star<=17)return Math.round(costs[star]*(safeguard?3:[1,1.5,2.5][Math.min(mode,3)-1]));
@@ -42,22 +53,22 @@ export function planFor(star,options){
 export function simulate(options,random=Math.random){
  const {current,target,costs,trials,budget,mode=1,safeguard=false}=options;
  if(![1,2,3,4].includes(mode))throw Error("强化模式无效。");
- const slots=options.profile==='equipment'?30:22;
+ const slots=['equipment','heroic'].includes(options.profile)?30:22;
  if(!Number.isInteger(current)||!Number.isInteger(target)||current<0||target>slots||target<=current)throw Error('目标星数须高于当前星数，且不超过此装备的上限。');
  if(!Number.isInteger(trials)||trials<1||trials>50000||!Number.isFinite(budget)||budget<0)throw Error('请输入有效的模拟次数与材料预算。');
  if(costs.length!==slots||costs.some(c=>!Number.isFinite(c)||c<=0||!Number.isInteger(c)))throw Error('每个星级的基础材料费用须为正整数。');
  if(options.starPlan && (options.starPlan.length!==slots || Array.from(options.starPlan).some((p,s)=>!p||!Number.isInteger(p.mode)||p.mode<1||p.mode>(s<15||s>=22?1:s<18?3:4)||typeof p.safeguard!=='boolean'||(p.safeguard&&(s<15||s>17)))))throw Error('逐星强化方案无效。');
  const profile=options.profile??'badge',restorationCost=profile!=='badge'?(options.restorationCost??0):100;
- if(!['badge','equipment160','equipment'].includes(profile)||!Number.isInteger(restorationCost)||restorationCost<0||!['floor','ceil','nearest'].includes(options.rounding??'floor'))throw Error('装备费用设置无效。');
- if(profile==='equipment'&&(!Number.isInteger(options.level)||options.level<1||options.level>300||target>maxStars(options.level)))throw Error('目标超过该装备等级支持的星数上限。');
- if(options.expectationOnly||(options.profile==='equipment'&&target>22))return exactExpectation(options);
+ if(!['badge','equipment160','equipment','heroic'].includes(profile)||!Number.isInteger(restorationCost)||restorationCost<0||!['floor','ceil','nearest'].includes(options.rounding??'floor'))throw Error('装备费用设置无效。');
+ if(['equipment','heroic'].includes(profile)&&(!Number.isInteger(options.level)||options.level<1||options.level>300||target>maxStars(options.level)))throw Error('目标超过该装备等级支持的星数上限。');
+ if(options.expectationOnly||(['equipment','heroic'].includes(profile)&&target>22))return exactExpectation(options);
  let runs=[],journeys=[],attemptTotal=0,boomTotal=0;
  for(let t=0;t<trials;t++){
   let star=current,cost=0,attempts=0,booms=0;
   while(star<target){
    if(++attempts>1000000)throw Error('模拟超出计算上限，请减少模拟次数。');
    const step=planFor(star,options);
-   cost+=attemptCost(star,costs,step.mode,step.safeguard,profile,options.rounding);const r=random(),odds=rate(star,step.mode,step.safeguard,options.destructionEvent);
+   cost+=attemptCost(star,costs,step.mode,step.safeguard,profile,options.rounding,options.mesoDiscount);const r=random(),odds=rate(star,step.mode,step.safeguard,options.destructionEvent);
    if(r<odds.success)star++;
    else if(r>=1-odds.destroy){star=resetStar(star);booms++;if(profile!=='badge')cost+=restorationCost;}
   }
@@ -77,7 +88,7 @@ export function exactExpectation(options){
  for(let s=0;s<target;s++){
   const a=planFor(s,options),r=rate(s,a.mode,a.safeguard,options.destructionEvent),reset=resetStar(s);
   const sum=arr=>r.destroy?arr.slice(reset,s).reduce((x,y)=>x+y,0):0;
-  money[s]=(attemptCost(s,costs,a.mode,a.safeguard,profile,rounding)+r.destroy*((profile==='badge'?0:restorationCost)+sum(money)))/r.success;
+  money[s]=(attemptCost(s,costs,a.mode,a.safeguard,profile,rounding,options.mesoDiscount)+r.destroy*((profile==='badge'?0:restorationCost)+sum(money)))/r.success;
   taps[s]=(1+r.destroy*sum(taps))/r.success;
   booms[s]=r.destroy*(1+sum(booms))/r.success;
  }
