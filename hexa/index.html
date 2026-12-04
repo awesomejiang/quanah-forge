@@ -1,0 +1,724 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="按碎片预算规划 GMS 六转三颗 HEXA 属性核心，逐步记录强化结果。">
+<title>HEXA 属性规划器</title>
+<style>
+:root{color-scheme:dark;--bg:#101418;--panel:#181e24;--line:#303b43;--text:#e8f1ee;--muted:#a8b7bb;--mint:#9df3c6;--accent:#203c32}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 12% 0%,#1b302a 0%,transparent 48%),var(--bg);color:var(--text);font:16px/1.55 system-ui,"Microsoft YaHei",sans-serif}main{max-width:820px;margin:auto;padding:42px 24px 64px}header{margin-bottom:28px}.brand{font:700 14px/1.4 ui-monospace,monospace;letter-spacing:.16em;color:var(--mint)}h1{font-size:clamp(34px,6vw,58px);letter-spacing:-.055em;line-height:1.12;margin:12px 0}h2{font-size:20px;margin:0 0 14px}h3{font-size:18px;margin:0 0 10px}p{margin:0 0 12px}.muted,small{color:var(--muted)}small{font-size:14px}.layout{display:grid;grid-template-columns:minmax(0,1fr);gap:18px}.stack{display:grid;gap:14px}.card{border:1px solid var(--line);border-radius:16px;background:var(--panel);padding:20px}.input-row{display:flex;flex-wrap:wrap;gap:10px;align-items:end}.input-row>label:not(.check){flex:1;min-width:85px}.check{display:flex;gap:8px;align-items:center;min-height:42px}label,summary{font-size:14px}input,select,button{font:inherit}input:not([type=checkbox]),select{width:100%;display:block;margin-top:5px;color:var(--text);background:#11171b;border:1px solid #415057;border-radius:8px;padding:8px;min-height:42px}input[type=checkbox]{accent-color:var(--mint)}button{cursor:pointer;border:1px solid #43565b;background:#253137;color:var(--text);border-radius:9px;padding:9px 13px}button:hover{border-color:var(--mint)}button:disabled{opacity:.5;cursor:default}button.primary{background:var(--mint);color:#10261b;border-color:var(--mint);font-weight:750}.weights{display:grid;grid-template-columns:1.5fr 1fr;gap:8px 12px;align-items:end}.weights small{grid-column:1/-1}.assignment{padding-left:22px}.assignment li{margin:8px 0}.core{border-top:1px solid var(--line);padding:14px 0 5px}.core-line{display:grid;grid-template-columns:minmax(0,1fr) minmax(70px,92px);gap:10px;align-items:end;margin:8px 0}.core:last-child{padding-bottom:0}.core h3{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 10px}.core h3 small{font-weight:400}details{margin-top:10px}summary{cursor:pointer;color:var(--mint)}.result{border-color:#47705e}html{scrollbar-gutter:stable}body:has(#tracking[open]){overflow:hidden}
+#tracking{position:fixed;inset:0;width:min(680px,calc(100% - 24px));height:min(760px,calc(100vh - 24px));height:min(760px,calc(100dvh - 24px));max-width:none;max-height:none;margin:auto;padding:0;overflow:hidden;color:var(--text);border-color:#47705e}
+#tracking[open]{display:flex;flex-direction:column}
+#tracking::backdrop{background:rgb(7 12 13 / .75)}
+.tracking-header{flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 20px;border-bottom:1px solid var(--line);background:var(--panel)}
+.tracking-header h2{margin:0}
+.tracking-body{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;overflow-anchor:none;padding:18px 20px}
+.next-action{margin:0 0 12px;padding:12px 15px;border:1px solid #74be96;border-left:4px solid var(--mint);border-radius:10px;background:#203b31;color:#d7ffe6}
+.next-action strong{display:block;color:#e8fff1;font-size:clamp(19px,4vw,25px);line-height:1.3}
+.next-action small{color:#c5e9d3}
+@media(max-width:500px){.tracking-header,.tracking-body{padding:12px}.tracking-body .toolbar button{font-size:14px}}#track-message{color:#ffb9a7;min-height:1.55em;margin:8px 0 0}.eyebrow{color:var(--mint);font-size:14px;font-weight:700}.score{font-size:32px;font-weight:750;font-variant-numeric:tabular-nums;margin:0}.metric{background:#101b18;border:1px solid #314c40;border-radius:10px;padding:12px;margin:12px 0}.actions{display:grid;gap:8px;margin:12px 0}.actions button{text-align:left}.branch{display:grid;grid-template-columns:1fr auto;gap:6px}.branch small{grid-column:1/-1}.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}a{color:var(--mint)}#message{color:#ffb9a7;margin-top:10px}#message:empty{display:none}.rule{border-top:1px solid var(--line);padding-top:12px;margin-top:14px}
+@media(max-width:770px){main{padding:25px 14px 40px}.layout{grid-template-columns:1fr}.result{position:static}.card{padding:15px}.toolbar .primary{flex:1}}
+</style>
+</head>
+<body><main>
+<header><p><a href="../">Mapea 工坊</a></p><div class="brand">MAPLESTORY GMS / HEXA STAT</div><h1>HEXA 属性规划器</h1><p class="muted">三颗核心共用一份碎片预算。先计算最优先洗哪颗，再用洗炼追踪更新进度。</p></header>
+<div class="layout">
+<form id="setup" class="stack">
+<section class="card"><h2>预算</h2><div class="input-row">
+<label>剩余 Sol Erda 碎片<input id="budget" type="number" min="0" max="50000" required value="600"></label>
+<label class="check"><input id="event" type="checkbox"> Sunny Sunday 主词条强化活动</label>
+</div><small>支持 0–50,000 碎片。</small></section>
+<section class="card"><h2>属性与 Final Damage（FD）</h2><p class="muted">填写每 1% 或每 1 点属性带来的 FD 提升（%）。例如，1% 暴伤增加约 0.30% FD，就填 0.30。</p><div id="weights" class="weights"></div><div class="toolbar"><button id="add-attribute" type="button">添加更多属性</button><button id="remove-attribute" type="button" hidden>移除最后一项</button></div></section>
+<section class="card"><h2>当前核心</h2><p class="muted">按主词条、副词条 1、副词条 2 填等级。</p><div id="cores"></div>
+<div class="toolbar"><button class="primary" type="submit">开始计算</button><button type="button" id="undo" disabled>撤销上一步</button><button type="button" id="example">载入示例</button></div><p id="message" role="alert"></p>
+</section>
+</form>
+<aside class="stack">
+<section id="result" class="card result" aria-label="策略结果" aria-live="polite"><p class="eyebrow">策略结果</p><p class="muted">填完初始条件后，点击「开始计算」，查看最优先洗哪颗核心。</p></section>
+<div id="tracking-controls" hidden><button id="open-tracking" type="button" class="primary" aria-haspopup="dialog">打开洗炼追踪</button></div>
+</aside>
+</div>
+<dialog id="tracking" class="card" aria-labelledby="tracking-title">
+<header class="tracking-header" style="margin:0">
+<h2 id="tracking-title" tabindex="-1">洗炼追踪</h2>
+<button type="button" id="close-tracking">关闭</button>
+</header>
+<div class="tracking-body">
+<p class="next-action" aria-live="polite"><small>推荐的下一步</small><strong id="track-recommendation"></strong></p>
+<div id="strategy" aria-live="polite"></div>
+<form id="track-form">
+<label>更新哪颗核心<select id="track-core">
+<option value="0">核心 I</option><option value="1">核心 II</option><option value="2">核心 III</option>
+</select></label>
+<div class="input-row">
+<label>本轮累计已花碎片<input id="track-spent" type="number" min="0" step="1" required></label>
+<label>当前剩余碎片<input id="track-left" type="number" min="0" step="1" required></label>
+</div>
+<p><small>填写已花或剩余碎片，另一项会按本轮起始预算自动换算。</small></p>
+<div id="track-levels" class="input-row"></div>
+<div class="toolbar"><button type="submit" class="primary">更新进度并计算下一步</button><button type="button" id="track-undo" disabled>撤销上一步</button></div>
+<p id="track-message" role="alert"></p>
+</form>
+</div>
+</dialog>
+<details class="rule"><summary>计算规则与精度</summary>
+<p>目标是最大化收手时三颗核心的预期 FD 提升。每颗核心有一项主词条和两项副词条，等级总和最多 20。总等级 10 起可重置，20 可保存版本。收手时会比较现有词条，以及把推荐的三项属性重新分配到各核心的方案，也会考虑已保存的版本。换词条按免费计算，三颗核心的主词条必须互不重复。</p>
+<p>搜索完成时显示「精确最优」。搜索量过大时，系统用按当前等级的推荐词条顺序评估强化和提前重置，再与立即调整词条并收手比较。结果是可执行策略的期望下界。每录入一次结果都会重新分配预算。剩余碎片无法带来正的预期提升时，建议收手。</p>
+<p>FD 提升是用你填的单项增量线性加总的估算值。无视防御等非线性属性可填角色当前面板附近的边际 FD 提升。</p>
+<p><a href="https://maplestorywiki.net/w/HEXA_Stats#HEXA_Stats">GMS 属性核心规则与收益表</a></p></details>
+</main>
+<script id="solver">
+const stats = {
+  crit: ['暴击伤害', '百分点', .35],
+  attack: ['攻击力 / 魔力', '点', 5],
+  stat: ['角色主属性', '点', 100],
+  boss: ['首领伤害', '百分点', 1],
+  damage: ['伤害', '百分点', .75],
+  ied: ['无视防御', '百分点', 1],
+  xenon: ['尖兵全属性', '点', 48],
+  hp: ['恶魔复仇者最大 HP', '点', 2100]
+}
+const primaryUnits = [0,1,2,3,4,6,8,10,13,16,20]
+const costs = [1,1,1,2,2,2,2,3,4,5,5]
+const chances = [.35,.35,.35,.20,.20,.20,.20,.15,.10,.05,0]
+const rank = levels => levels[0]+levels[1]+levels[2]
+const id = levels => levels[0]*121+levels[1]*11+levels[2]
+const levelsById = Array.from({length:1331}, (_, n) => [Math.floor(n/121), Math.floor(n/11)%11, n%11])
+function model(event) {
+  return levelsById.map(levels => {
+    const total = rank(levels)
+    const main = levels[0]
+    const p = chances[main] * (event && main >= 5 ? 1.2 : 1)
+    const openSubs = Number(levels[1]<10) + Number(levels[2]<10)
+    const side = openSubs ? (1-p)/openSubs : 0
+    const probabilities = [p, levels[1]<10 ? side : 0, levels[2]<10 ? side : 0]
+    return {
+      total, cost: costs[main],
+      outcomes: total >= 20 ? [] : probabilities.flatMap((probability, line) => probability ? [{
+        probability, line, next: id(levels)+[121,11,1][line]
+      }] : [])
+    }
+  })
+}
+
+const unitWeight = attribute => stats[attribute.type][2]*attribute.weight
+function recommendAttributes(attributes, count=3) {
+  return [...attributes.keys()].sort((a,b)=>unitWeight(attributes[b])-unitWeight(attributes[a]) || a-b).slice(0,count)
+}
+function solve({budget, event, attributes, cores}) {
+  const steps = Math.floor(budget/10)
+  const moves = model(event)
+  const permutations = [[0,1,2],[0,2,1],[1,0,2],[1,2,0],[2,0,1],[2,1,0]]
+  const weights = attributes.map(unitWeight)
+  const recommended = recommendAttributes(attributes)
+  const score = (levels, order) => primaryUnits[levels[0]]*weights[order[0]]+
+    levels[1]*weights[order[1]]+levels[2]*weights[order[2]]
+  const scores = cores.map(core => levelsById.map(levels => score(levels,core.order)))
+  const actualByMain = (i,n,s) => scores[i][s]>scores[i][n]
+    ? {value:scores[i][s],order:cores[i].order,restore:true}
+    : {value:scores[i][n],order:cores[i].order}
+  const byMain = cores.map(core => levelsById.map(levels => [0,1,2].map(main => {
+    const options = permutations.slice(main*2,main*2+2).map(order=>order.map(j=>recommended[j]))
+    const ordered = recommended[main]===core.order[0] && options[1][1]===core.order[1] ? options.reverse() : options
+    const first = score(levels,ordered[0])
+    const second = score(levels,ordered[1])
+    return second>first ? {value:second,order:ordered[1]} : {value:first,order:ordered[0]}
+  })))
+  function placement(active,backups,details=false) {
+    const existing = active.map((n,i)=>actualByMain(i,n,backups[i]))
+    let best = {value:existing.reduce((sum,option)=>sum+option.value,0),options:existing,changes:0}
+    for (const mains of permutations) {
+      const options = mains.map((main,i)=>{
+        const now = byMain[i][active[i]][main]
+        const saved = byMain[i][backups[i]][main]
+        return saved.value>now.value ? { ...saved, restore:true } : now
+      })
+      const value = options[0].value+options[1].value+options[2].value
+      const changes = details ? options.filter((o,i)=>o.order.some((j,line)=>j!==cores[i].order[line])).length : 0
+      if (!best || better(value,best) || (details && !better(best.value,{value}) && changes<best.changes)) {
+        best = {value,options,changes}
+      }
+    }
+    return best
+  }
+  const current = cores.map(core => id(core.current))
+  const saved = cores.map(core => core.saved ? id(core.saved) : 0)
+  const stop = {type:'stop'}
+  const better = (value, best) => value > best.value + Math.max(Math.abs(value), Math.abs(best.value))*1e-12
+  const arrangement = placement(current,[0,0,0],true)
+  const arrangedStop = placement(current,saved,true)
+  const cutoff = Symbol()
+  const cache = new Map()
+
+  function joint(b, active, backups) {
+    const key = [b,...active,...backups].join(',')
+    if (cache.has(key)) return cache.get(key)
+    if (cache.size > 125000) throw cutoff
+    let best = {value:placement(active,backups).value,action:stop}
+    if (b) for (let i=0;i<3;i++) {
+      const n = active[i], s = backups[i], move = moves[n]
+      const next = [...active]
+      if (move.outcomes.length && b >= move.cost) {
+        let value = 0
+        for (const outcome of move.outcomes) {
+          next[i] = outcome.next
+          value += outcome.probability * joint(b-move.cost,next,backups).value
+        }
+        if (better(value,best)) best = {value,action:{type:'enhance',i}}
+      }
+      if (move.total >= 10) {
+        next[i] = 0
+        const value = joint(b,next,backups).value
+        if (better(value,best)) best = {value,action:{type:'reset',i}}
+        if (move.total===20 && n!==s && (scores[i][n]>scores[i][s] || byMain[i][n].some((o,main)=>o.value>byMain[i][s][main].value))) {
+          const newBackups = [...backups]
+          newBackups[i] = n
+          const valueWithSave = joint(b,next,newBackups).value
+          if (better(valueWithSave,best)) best = {value:valueWithSave,action:{type:'save',i}}
+        }
+      }
+    }
+    cache.set(key,best)
+    return best
+  }
+
+  // A feasible lower bound: optimize each core within a reserved budget.
+  // When a new roll reaches 20, it may stop or restart against the existing backup.
+  function perCore(i) {
+    const fixedScores = levelsById.map(levels=>score(levels,arrangement.options[i].order))
+    const fixedKeep = (n,s) => Math.max(fixedScores[n],fixedScores[s])
+    const start = current[i]
+    const oldBackup = saved[i]
+    const protectStart = moves[start].total===20 && fixedScores[start]>fixedScores[oldBackup]
+    const backup = protectStart ? start : oldBackup
+    const initialNode = protectStart ? 0 : start
+    const length = moves.length
+    const plan = Array.from({length:6},()=>new Float64Array(length))
+    const values = new Float64Array(steps+1)
+    const actions = new Uint8Array(steps+1)
+    const reachable = moves.flatMap((move,n)=>move.total<=20?[n]:[])
+    const floor = moves.map((_,n)=>fixedKeep(n,backup))
+
+    for (let b=0;b<=steps;b++) {
+      const currentRow = plan[b%plan.length]
+      for (const n of reachable) {
+        const move = moves[n]
+        let best = floor[n]
+        let action = 0
+        if (b>=move.cost && move.outcomes.length) {
+          const previous = plan[(b-move.cost)%plan.length]
+          let value = 0
+          for (const outcome of move.outcomes) value += outcome.probability*previous[outcome.next]
+          if (value>best+Math.max(Math.abs(best),Math.abs(value))*1e-12) {
+            best=value
+            action=1
+          }
+        }
+        // Node zero is computed first. A reset uses its value at this same budget.
+        if (b && move.total>=10 && currentRow[0]>best+Math.abs(currentRow[0])*1e-12) {
+          best=currentRow[0]
+          action=2
+        }
+        currentRow[n]=best
+        if (n===initialNode) {
+          values[b]=best
+          actions[b]=protectStart && best>floor[0] ? 3 : action
+        }
+      }
+    }
+    return {values,baseline:fixedKeep(start,oldBackup),initial:b=>({value:values[b],action:actions[b] ? {
+      type:['stop','enhance','reset','save'][actions[b]],i
+    } : stop})}
+  }
+
+  let result
+  let allocation
+  let exact = steps <= 90
+  if (exact) try {
+    result = joint(steps,current,saved)
+  } catch (error) {
+    if (error !== cutoff) throw error
+    exact = false
+  }
+
+  if (!exact) {
+    cache.clear()
+    const plans = cores.map((_,i)=>perCore(i))
+    result = {value:arrangedStop.value,action:stop}
+    allocation = [0,0,0]
+    for (let a=0;a<=steps;a++) for (let b=0;b<=steps-a;b++) {
+      const c = steps-a-b
+      const value = plans[0].values[a]+plans[1].values[b]+plans[2].values[c]
+      if (better(value,result)) {
+        result = {value,action:stop}
+        allocation = [a,b,c]
+      }
+    }
+    let gain = 0
+    for (const [i,b] of allocation.entries()) {
+      const candidate = plans[i].initial(b,true)
+      const increase = candidate.value-plans[i].baseline
+      if (increase > gain && candidate.action.type !== 'stop') {
+        gain = increase
+        result.action = candidate.action
+      }
+    }
+    allocation = allocation.map(b=>b*10)
+  }
+  const i = result.action.i
+  const move = moves[current[i]]
+  return {...result, baseline:arrangedStop.value, exact, allocation, recommended,
+    arrangement, arrangedStop, currentValue:arrangement.value,
+    restore: arrangedStop.options.flatMap((option,j)=>option.restore?[j]:[]),
+    cost: result.action.type==='enhance' ? move.cost*10 : 0,
+    outcomes: result.action.type==='enhance' ? move.outcomes : []
+  }
+}
+if (typeof module !== 'undefined') module.exports = {solve, model, stats}
+if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope) self.onmessage = ({data}) => {
+  try { self.postMessage(solve(data)) }
+  catch (error) { self.postMessage({error:error.message}) }
+}
+</script>
+<script>
+const form = document.querySelector('#setup')
+const budgetField = document.querySelector('#budget')
+const eventField = document.querySelector('#event')
+const weights = document.querySelector('#weights')
+const strategy = document.querySelector('#strategy')
+const addButton = document.querySelector('#add-attribute')
+const removeButton = document.querySelector('#remove-attribute')
+const trackUndo = document.querySelector('#track-undo')
+const attributeGroup = type => type==='hp'||type==='xenon'?'stat':type
+const attributeTypes = Object.keys(stats)
+const maxAttributes = new Set(attributeTypes.map(attributeGroup)).size
+let attributeCount = 0
+const coreFields = document.querySelector('#cores')
+const output = document.querySelector('#result')
+const message = document.querySelector('#message')
+const undo = document.querySelector('#undo')
+const tracking = document.querySelector('#tracking')
+const trackingControls = document.querySelector('#tracking-controls')
+const trackingBody = tracking.querySelector('.tracking-body')
+const trackingTitle = document.querySelector('#tracking-title')
+const openTrackingButton = document.querySelector('#open-tracking')
+document.querySelector('#close-tracking').onclick=()=>tracking.close()
+openTrackingButton.onclick=openTracking
+tracking.addEventListener('close',()=>{
+  if (!trackingControls.hidden) openTrackingButton.focus({preventScroll:true})
+})
+function openTracking() {
+  if (tracking.open) return
+  tracking.showModal()
+  trackingTitle.focus({preventScroll:true})
+}
+const trackForm = document.querySelector('#track-form')
+const trackCore = document.querySelector('#track-core')
+const trackSpent = document.querySelector('#track-spent')
+const trackLeft = document.querySelector('#track-left')
+const trackMessage = document.querySelector('#track-message')
+const trackRecommendation = document.querySelector('#track-recommendation')
+let sessionBudget = null
+let trackedState
+document.querySelector('#track-levels').innerHTML = ['主词条','副词条 1','副词条 2'].map((label,j)=>
+  `<label>${label}等级<input id="track-level-${j}" type="number" min="0" max="10" step="1" required></label>`
+).join('')
+const trackLevels = [0,1,2].map(j=>document.querySelector('#track-level-'+j))
+const options = Object.entries(stats).map(([key,[name]])=>`<option value="${key}">${name}</option>`).join('')
+const example = {
+  budget:600,event:false,
+  attributes:[{type:'crit',weight:10},{type:'attack',weight:1},{type:'stat',weight:.04}],
+  cores:[
+    {order:[0,1,2],current:[5,4,3],saved:null},
+    {order:[1,0,2],current:[6,8,6],saved:null},
+    {order:[2,0,1],current:[3,4,3],saved:null}
+  ]
+}
+const romans = ['I','II','III']
+const labels = ['主词条','副词条 1','副词条 2']
+const history = []
+let worker
+let previewWorker
+const workerUrl = URL.createObjectURL(new Blob([document.querySelector('#solver').textContent],{type:'text/javascript'}))
+const format = n => new Intl.NumberFormat('zh-CN',{maximumFractionDigits:4}).format(n)
+const number = el => el.valueAsNumber
+const title = i => '核心 ' + romans[i]
+const slot = (i,j,kind) => document.querySelector(`#${kind}-${i}-${j}`)
+function resizeAttributes(count) {
+  while (attributeCount>count) {
+    weights.lastElementChild.remove()
+    weights.lastElementChild.remove()
+    attributeCount--
+  }
+  while (attributeCount<count) {
+    const i=attributeCount
+    const used=new Set(Array.from({length:i},(_,j)=>attributeGroup(document.querySelector('#type-'+j).value)))
+    const next=attributeTypes.find(type=>!used.has(attributeGroup(type)))
+    weights.insertAdjacentHTML('beforeend',`
+      <label>属性 ${i+1}<select id="type-${i}">${options}</select></label>
+      <label id="weight-label-${i}">每单位属性的 FD 提升（%）<input id="weight-${i}" type="number" min="0" max="1000000" step="any" required></label>`)
+    if (next) document.querySelector('#type-'+i).value=next
+    attributeCount++
+  }
+  addButton.disabled=attributeCount>=maxAttributes
+  removeButton.hidden=attributeCount<=3
+}
+const levelGroup = (i,kind) => `<div class="input-row">${labels.map((label,j)=>`
+<label><span id="label-${kind}-${i}-${j}">${label}</span><input id="${kind}-${i}-${j}" type="number" min="0" max="10" step="1" inputmode="numeric"></label>`).join('')}</div>`
+coreFields.innerHTML = romans.map((roman,i)=>`<div class="core">
+<h3>核心 ${roman} <small id="rank-${i}"></small></h3>
+${levelGroup(i,'current')}
+<details id="saved-details-${i}"><summary>已保存版本</summary>
+<label class="check"><input id="enable-${i}" type="checkbox" aria-controls="saved-fields-${i}"> 有总等级 20 的存档</label><div id="saved-fields-${i}" hidden>${levelGroup(i,'saved')}</div></details></div>`).join('')
+
+const draftKey = 'gms-hexa-planner-inputs-v1'
+const sessionKey = 'gms-hexa-planner-session-v1'
+function setSessionBudget(value) {
+  sessionBudget=value
+  try {
+    if (value===null) localStorage.removeItem(sessionKey)
+    else localStorage.setItem(sessionKey,String(value))
+  } catch {
+    // Tracking remains available for this page.
+  }
+}
+function restoreSessionBudget(state) {
+  try {
+    const savedBudget=localStorage.getItem(sessionKey)
+    const value=Number(savedBudget)
+    if (savedBudget!==null && Number.isInteger(value) && value>=state.budget && value<=Number(budgetField.max)) {
+      sessionBudget=value
+    }
+  } catch {
+    // No saved tracking session is available.
+  }
+}
+const draftFields = () => [...form.querySelectorAll('input[id], select[id]')]
+function saveDraft() {
+  const values = Object.fromEntries(draftFields().map(field=>[
+    field.id, field.type==='checkbox' ? field.checked : field.value
+  ]))
+  try {
+    localStorage.setItem(draftKey,JSON.stringify(values))
+  } catch {
+    // Keep the calculator usable when browser storage is disabled.
+  }
+}
+function restoreDraft() {
+  let values
+  try {
+    values = JSON.parse(localStorage.getItem(draftKey))
+  } catch {
+    return
+  }
+  if (!values || typeof values!=='object') return
+  const count=Array.from({length:maxAttributes},(_,i)=>values['type-'+i]).filter(type=>typeof type==='string').length
+  resizeAttributes(Math.max(3,count))
+  for (const field of draftFields()) {
+    const value = values[field.id]
+    if (field.type==='checkbox') {
+      if (typeof value==='boolean') field.checked=value
+    } else if (typeof value==='string' &&
+      (field.tagName!=='SELECT' || [...field.options].some(option=>option.value===value))) {
+      field.value=value
+    }
+  }
+  sync()
+  for (let i=0;i<romans.length;i++) {
+    document.querySelector('#saved-details-'+i).open=document.querySelector('#enable-'+i).checked
+  }
+}
+function sync() {
+  for (let i=0;i<attributeCount;i++) {
+    const [,unit]=stats[document.querySelector('#type-'+i).value]
+    document.querySelector('#weight-label-'+i).firstChild.textContent = `每 ${unit==='点'?'1 点':'1%'} 属性的 FD 提升（%）`
+  }
+  for (let i=0;i<3;i++) {
+    const enabled = document.querySelector('#enable-'+i).checked
+    document.querySelector('#saved-fields-'+i).hidden=!enabled
+    for (let j=0;j<3;j++) {
+      slot(i,j,'current').required=true
+      const savedLevel=slot(i,j,'saved')
+      savedLevel.disabled=!enabled
+      savedLevel.required=enabled
+      if (!enabled) savedLevel.value=0
+    }
+    const total = [0,1,2].reduce((sum,j)=>sum+(number(slot(i,j,'current'))||0),0)
+    document.querySelector('#rank-'+i).textContent = `总等级 ${total} / 20`
+  }
+}
+function write(state) {
+  budgetField.value = state.budget
+  eventField.checked = state.event
+  resizeAttributes(state.attributes.length)
+  state.attributes.forEach((a,i)=>{
+    document.querySelector('#type-'+i).value=a.type
+    document.querySelector('#weight-'+i).value=a.weight
+  })
+  state.cores.forEach((core,i)=>{
+    document.querySelector('#enable-'+i).checked=!!core.saved
+    document.querySelector('#saved-details-'+i).open=!!core.saved
+    for (let j=0;j<3;j++) {
+      slot(i,j,'current').value=core.current[j]
+      slot(i,j,'saved').value=core.saved?.[j] ?? 0
+    }
+  })
+  sync()
+}
+function readAttributes() {
+  return Array.from({length:attributeCount},(_,i)=>({
+    type:document.querySelector('#type-'+i).value,weight:number(document.querySelector('#weight-'+i))
+  }))
+}
+function read() {
+  const attributes=readAttributes()
+  const types = attributes.map(a=>attributeGroup(a.type))
+  if (new Set(types).size!==types.length) throw Error('候选属性不能重复。角色主属性只能选一种职业版本。')
+  const preferred = recommendAttributes(attributes)
+  const cores = romans.map((_,i)=>({
+    order:[preferred[i],preferred[(i+1)%3],preferred[(i+2)%3]],
+    current:[0,1,2].map(j=>number(slot(i,j,'current'))),
+    saved:document.querySelector('#enable-'+i).checked?[0,1,2].map(j=>number(slot(i,j,'saved'))):null
+  }))
+  for (const [i,core] of cores.entries()) {
+    if (rank(core.current)>20) throw Error(`${title(i)} 当前总等级不能超过 20。`)
+    if (core.saved && rank(core.saved)!==20) throw Error(`${title(i)} 的存档总等级必须为 20。`)
+  }
+  return {attributes,cores,budget:number(budgetField),event:eventField.checked}
+}
+function actionText(action) {
+  const name = title(action.i)
+  return {stop:'收手',enhance:`强化${name}`,reset:`重置${name}`,save:`保存并开启${name}的新一轮`}[action.type]
+}
+function scenario(state,data,line) {
+  const next=structuredClone(state)
+  const core=next.cores[data.action.i]
+  if (data.action.type==='enhance') {
+    core.current[line]++
+    next.budget-=data.cost
+  } else {
+    if (data.action.type==='save') core.saved=[...core.current]
+    core.current=[0,0,0]
+  }
+  return next
+}
+function fillCheckpoint() {
+  if (!trackedState) return
+  trackedState.cores[Number(trackCore.value)].current.forEach((level,j)=>trackLevels[j].value=level)
+  trackMessage.textContent=''
+}
+function showTracking(state,action) {
+  if (sessionBudget===null) return
+  trackedState=state
+  trackingControls.hidden=false
+  if (action.i!==undefined) trackCore.value=action.i
+  trackRecommendation.textContent=action.type==='stop' ? '收手' : actionText(action)
+  trackLeft.max=sessionBudget
+  trackSpent.max=sessionBudget
+  trackLeft.value=state.budget
+  trackSpent.value=sessionBudget-state.budget
+  fillCheckpoint()
+}
+trackCore.addEventListener('change',fillCheckpoint)
+for (const [field,other] of [[trackSpent,trackLeft],[trackLeft,trackSpent]]) {
+  field.addEventListener('input',()=>{
+    other.value=Number.isFinite(number(field)) ? sessionBudget-number(field) : ''
+  })
+}
+trackForm.addEventListener('submit',event=>{
+  event.preventDefault()
+  if (!trackedState) return
+  const i=Number(trackCore.value)
+  const current=trackLevels.map(number)
+  if (rank(current)>20) {
+    trackMessage.textContent='核心三条词条的等级总和不能超过 20。'
+    return
+  }
+  const next=structuredClone(trackedState)
+  next.budget=number(trackLeft)
+  next.cores[i].current=current
+  record(trackedState,next)
+})
+function run(state,openOnResult=false) {
+  worker?.terminate()
+  previewWorker?.terminate()
+  message.textContent=''
+  const scrollPosition=trackingBody.scrollTop
+  const focused=document.activeElement
+  const restoreFocus=strategy.contains(focused) && focused.matches(':focus-visible')
+  if (!tracking.open) output.innerHTML='<p class="eyebrow">策略结果</p><p>正在计算…</p>'
+  openTrackingButton.disabled=true
+  strategy.setAttribute('aria-busy','true')
+  trackMessage.textContent='正在更新策略…'
+  const trackSubmit=trackForm.querySelector('button[type=submit]')
+  const actionButtons=[...strategy.querySelectorAll('button')]
+  for (const button of [trackSubmit,trackUndo,...actionButtons]) button.disabled=true
+  function fail(text) {
+    strategy.removeAttribute('aria-busy')
+    for (const button of [trackSubmit,...actionButtons]) button.disabled=false
+    trackUndo.disabled=!history.length
+    openTrackingButton.disabled=false
+    if (tracking.open) trackMessage.textContent=text
+    else output.textContent=text
+  }
+  worker=new Worker(workerUrl)
+  worker.onmessage=({data})=>{
+    if (data.error) {
+      fail('计算失败，请重试。'+data.error)
+      return
+    }
+    render(state,data)
+    showTracking(state,data.action)
+    strategy.removeAttribute('aria-busy')
+    trackSubmit.disabled=false
+    trackUndo.disabled=!history.length
+    openTrackingButton.disabled=false
+    if (openOnResult) openTracking()
+    else if (tracking.open && restoreFocus) trackingTitle.focus({preventScroll:true})
+    trackingBody.scrollTop=openOnResult ? 0 : scrollPosition
+  }
+  worker.onerror=()=>fail('浏览器未能完成计算，请重试。')
+  worker.postMessage(state)
+}
+function record(state,next) {
+  history.push(state)
+  undo.disabled=false
+  write(next)
+  saveDraft()
+  run(next)
+}
+function finalAlternative(state,arrangement) {
+  if (state.attributes.length<4) return ''
+  const [, , third, fourth] = recommendAttributes(state.attributes,4)
+  const plans = arrangement.options
+  if (plans.some(option=>option.order.includes(fourth))) return ''
+  const gap = unitWeight(state.attributes[third])-unitWeight(state.attributes[fourth])
+  const alternatives = plans.flatMap((option,i)=>{
+    const levels=option.restore ? state.cores[i].saved : state.cores[i].current
+    return option.order.flatMap((attribute,line)=>line>0 && attribute===third && levels[line]>0
+      ? [{i,line,level:levels[line]}] : [])
+  })
+  if (!alternatives.length) return ''
+  const {i,line,level}=alternatives.reduce((best,option)=>option.level<best.level?option:best)
+  const loss=gap*level
+  const difference = loss===0 ? '估算 FD 相同'
+    : `估算 FD 少 ${loss<0.0001?'不到 0.0001':format(loss)} 个百分点`
+  const from=stats[state.attributes[third].type][0]
+  const to=stats[state.attributes[fourth].type][0]
+  return `<p><strong>第四项副词条备选</strong><br>把 ${title(i)} 的${labels[line]} Lv.${level} 从 ${from} 换成 ${to}，主词条照上方配置。${difference}。可以在实际面板里比较这两套配置。</p>`
+}
+function render(state,data) {
+  const {action,exact,allocation,outcomes}=data
+  const arrangement = action.type==='stop' ? data.arrangedStop : data.arrangement
+  const arrangementRows = arrangement.options.map((option,i)=>{
+    const names = option.order.map(attribute=>stats[state.attributes[attribute].type][0])
+    const levels = option.restore ? state.cores[i].saved : state.cores[i].current
+    return `<li><strong>${title(i)}${option.restore?'（用存档）':''}</strong> · 主 ${names[0]} Lv.${levels[0]}，副 1 ${names[1]} Lv.${levels[1]}，副 2 ${names[2]} Lv.${levels[2]}</li>`
+  }).join('')
+  output.innerHTML=`
+    <h2>Final Damage 提升</h2>
+    <div class="metric"><small>预计可达到${exact?'':' · 近似估算'}</small><p class="score">+${format(data.value)}%</p>
+    <small>当前等级最佳配置 +${format(data.currentValue)}% · 预计再增加 ${format(Math.max(0,data.value-data.currentValue))} 个百分点</small></div>`
+  strategy.innerHTML=`
+    <p class="eyebrow">${exact?'精确最优':'预算分配方案 · 近似'} · 剩余 ${format(state.budget)} 碎片</p>
+    ${allocation&&action.type!=='stop'?`<p><small>方案参考预算　${allocation.map((b,i)=>`${romans[i]}：${b}`).join('　')}</small></p>`:''}
+    <div id="branches" class="actions"></div>
+    ${action.type==='stop'?`<div class="rule">
+      <h3>最终主副词条分配</h3>
+      <p><small>更换词条按免费计算。</small></p>
+      <ul class="assignment">${arrangementRows}</ul>
+      <p><small>这组配置的 FD 提升 +${format(arrangement.value)}%。</small></p>
+      ${finalAlternative(state,arrangement)}
+    </div>`:''}
+    <p class="muted">${action.type==='stop'?'按上方分配设置属性。':'可以在下方一次录入多次强化的结果。'}</p>`
+  const branches=document.querySelector('#branches')
+  if (action.type==='enhance') {
+    branches.insertAdjacentHTML('beforebegin',`<p>消耗 ${data.cost} 碎片。强化后点选实际升到的词条。</p>`)
+    for (const {line,probability} of outcomes) {
+      const next=scenario(state,data,line)
+      const row=document.createElement('div')
+      row.className='branch'
+      const apply=document.createElement('button')
+      apply.textContent=`${labels[line]} +1（${format(probability*100)}%）`
+      apply.onclick=()=>record(state,next)
+      const peek=document.createElement('button')
+      peek.textContent='预览'
+      peek.setAttribute('aria-label',`预览${labels[line]}升级后的策略`)
+      const detail=document.createElement('small')
+      row.append(apply,peek,detail)
+      branches.append(row)
+      peek.onclick=()=>{
+        previewWorker?.terminate()
+        branches.querySelectorAll('small').forEach(el=>{if(el.textContent==='计算中…') el.textContent=''})
+        detail.textContent='计算中…'
+        previewWorker=new Worker(workerUrl)
+        previewWorker.onmessage=({data:preview})=>{
+          if (preview.error) {detail.textContent=preview.error;return}
+          detail.textContent=`变为 ${next.cores[action.i].current.join('/')}、剩余 ${next.budget} 碎片时，建议${actionText(preview.action)}${preview.exact?'。':'（近似）。'}`
+        }
+        previewWorker.onerror=()=>{detail.textContent='无法预览，请重试。'}
+        previewWorker.postMessage(next)
+      }
+    }
+  } else if (action.type!=='stop') {
+    const button=document.createElement('button')
+    button.textContent=action.type==='save'?'已保存并开启新一轮':'已重置'
+    button.onclick=()=>record(state,scenario(state,data))
+    branches.append(button)
+  }
+}
+form.addEventListener('submit',e=>{
+  e.preventDefault()
+  try {
+    const state=read()
+    history.length=0
+    undo.disabled=true
+    setSessionBudget(state.budget)
+    saveDraft()
+    run(state,true)
+  } catch(error) {message.textContent=error.message}
+})
+function onSetupChange() {
+  sync()
+  saveDraft()
+  setSessionBudget(null)
+  trackingControls.hidden=true
+  if (tracking.open) tracking.close()
+  history.length=0
+  undo.disabled=true
+  worker?.terminate()
+  previewWorker?.terminate()
+  output.innerHTML='<p class="eyebrow">策略结果</p><p class="muted">输入已修改。点击「开始计算」开启新一轮。</p>'
+}
+form.addEventListener('input',onSetupChange)
+addButton.onclick=()=>{resizeAttributes(attributeCount+1);onSetupChange()}
+removeButton.onclick=()=>{resizeAttributes(attributeCount-1);onSetupChange()}
+trackUndo.onclick=()=>undo.click()
+undo.onclick=()=>{
+  const state=history.pop()
+  if (!state) return
+  undo.disabled=!history.length
+  write(state)
+  saveDraft()
+  run(state)
+}
+document.querySelector('#example').onclick=()=>{
+  history.length=0
+  undo.disabled=true
+  write(example)
+  saveDraft()
+  setSessionBudget(example.budget)
+  run(example,true)
+}
+write(example)
+restoreDraft()
+if (form.checkValidity()) {
+  try {
+    const state=read()
+    restoreSessionBudget(state)
+    if (sessionBudget!==null) run(state)
+  } catch (error) { message.textContent=error.message }
+}
+</script>
+</body></html>
