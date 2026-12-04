@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="按碎片预算规划 GMS 六转三颗 HEXA 属性核心，逐步记录强化结果。">
 <title>六转属性洗炼</title>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=attribute-rows">
 </head>
 <body><main>
 <header><p><a href="../">Mapea 工坊</a></p><div class="brand">MAPLESTORY GMS / HEXA STAT</div><h1>六转属性洗炼</h1><p class="muted">三颗核心共用一份碎片预算。先计算最优先洗哪颗，再用洗炼追踪更新进度。</p></header>
@@ -16,7 +16,7 @@
 <label>剩余 Sol Erda 碎片<input id="budget" type="number" min="0" max="50000" required value="600"></label>
 <label class="check"><input id="event" type="checkbox"> Sunny Sunday 主词条强化活动</label>
 </div><small>支持 0–50,000 碎片。</small></section>
-<section class="card"><h2>属性与 Final Damage（FD）</h2><p class="muted">填写每 1% 或每 1 点属性带来的 FD 提升（%）。例如，1% 暴伤增加约 0.30% FD，就填 0.30。</p><div id="weights" class="weights"></div><div class="toolbar"><button id="add-attribute" type="button">添加更多属性</button><button id="remove-attribute" type="button" hidden>移除最后一项</button></div></section>
+<section class="card"><h2>属性与 Final Damage（FD）</h2><p class="muted">填写每 1% 或每 1 点属性带来的 FD 提升（%）。例如，1% 暴伤增加约 0.30% FD，就填 0.30。</p><div id="weights" class="weights"></div><div class="toolbar"><button id="add-attribute" type="button">添加更多属性</button></div></section>
 <section class="card"><h2>当前核心</h2><p class="muted">按主词条、副词条 1、副词条 2 填等级。</p><div id="cores"></div>
 <div class="toolbar"><button class="primary" type="submit">开始计算</button><button type="button" id="undo" disabled>撤销上一步</button></div><p id="message" role="alert"></p>
 </section>
@@ -63,7 +63,6 @@ const eventField = document.querySelector('#event')
 const weights = document.querySelector('#weights')
 const strategy = document.querySelector('#strategy')
 const addButton = document.querySelector('#add-attribute')
-const removeButton = document.querySelector('#remove-attribute')
 const trackUndo = document.querySelector('#track-undo')
 const attributeGroup = type => type==='hp'||type==='xenon'?'stat':type
 const attributeTypes = Object.keys(stats)
@@ -128,7 +127,6 @@ const slot = (i,j,kind) => document.querySelector(`#${kind}-${i}-${j}`)
 function resizeAttributes(count) {
   while (attributeCount>count) {
     weights.lastElementChild.remove()
-    weights.lastElementChild.remove()
     attributeCount--
   }
   while (attributeCount<count) {
@@ -136,13 +134,16 @@ function resizeAttributes(count) {
     const used=new Set(Array.from({length:i},(_,j)=>attributeGroup(document.querySelector('#type-'+j).value)))
     const next=attributeTypes.find(type=>!used.has(attributeGroup(type)))
     weights.insertAdjacentHTML('beforeend',`
-      <label>属性 ${i+1}<select id="type-${i}">${options}</select></label>
-      <label id="weight-label-${i}">每单位属性的 FD 提升（%）<input id="weight-${i}" type="number" min="0" max="1000000" step="any" required></label>`)
+      <div class="attribute-row">
+        <label>属性 ${i+1}<select id="type-${i}">${options}</select></label>
+        <label id="weight-label-${i}">每单位属性的 FD 提升（%）<input id="weight-${i}" type="number" min="0" max="1000000" step="any" required></label>
+        <button class="attribute-remove" type="button" data-remove-attribute="${i}" aria-label="删除属性 ${i+1}">删除</button>
+      </div>`)
     if (next) document.querySelector('#type-'+i).value=next
     attributeCount++
   }
   addButton.disabled=attributeCount>=maxAttributes
-  removeButton.hidden=attributeCount<=3
+  for (const button of weights.querySelectorAll(".attribute-remove")) button.hidden=attributeCount<=3
 }
 const levelGroup = (i,kind) => `<div class="input-row">${labels.map((label,j)=>`
 <label><span id="label-${kind}-${i}-${j}">${label}</span><input id="${kind}-${i}-${j}" type="number" min="0" max="10" step="1" inputmode="numeric"></label>`).join('')}</div>`
@@ -476,7 +477,20 @@ function onSetupChange() {
 }
 form.addEventListener('input',onSetupChange)
 addButton.onclick=()=>{resizeAttributes(attributeCount+1);onSetupChange()}
-removeButton.onclick=()=>{resizeAttributes(attributeCount-1);onSetupChange()}
+weights.addEventListener('click',event=>{
+  const button=event.target.closest('[data-remove-attribute]')
+  if (!button || attributeCount<=3) return
+  const removed=Number(button.dataset.removeAttribute)
+  const remaining=Array.from({length:attributeCount},(_,i)=>({
+    type:document.querySelector('#type-'+i).value,
+    weight:document.querySelector('#weight-'+i).value
+  })).filter((_,i)=>i!==removed)
+  writeAttributes(remaining)
+  onSetupChange()
+  const replacement=weights.querySelector(`[data-remove-attribute="${Math.min(removed,attributeCount-1)}"]`)
+  const focusTarget=replacement.hidden ? addButton : replacement
+  focusTarget.focus()
+})
 trackUndo.onclick=()=>undo.click()
 undo.onclick=()=>{
   const state=history.pop()
