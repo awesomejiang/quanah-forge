@@ -328,7 +328,12 @@ const trackLevels = [0,1,2].map(j=>document.querySelector('#track-level-'+j))
 const options = Object.entries(stats).map(([key,[name]])=>`<option value="${key}">${name}</option>`).join('')
 const example = {
   budget:600,event:false,
-  attributes:[{type:'crit',weight:10},{type:'attack',weight:1},{type:'stat',weight:.04}],
+  attributes:[
+    {type:'crit',weight:.299875},
+    {type:'attack',weight:.019133},
+    {type:'stat',weight:.00111},
+    {type:'boss',weight:.095475}
+  ],
   cores:[
     {order:[0,1,2],current:[5,4,3],saved:null},
     {order:[1,0,2],current:[6,8,6],saved:null},
