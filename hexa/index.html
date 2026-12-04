@@ -29,7 +29,7 @@
 <label>剩余 Sol Erda 碎片<input id="budget" type="number" min="0" max="50000" required value="600"></label>
 <label class="check"><input id="event" type="checkbox"> Sunny Sunday 主词条强化活动</label>
 </div><small>支持 0–50,000 碎片。</small></section>
-<section class="card"><h2>属性与 Final Damage（FD）</h2><p class="muted">填写每 1% 或每 1 点属性带来的 FD 提升（%）。例如，1% 暴伤增加约 0.30% FD，就填 0.30。</p><div id="weights" class="weights"></div><div class="toolbar"><button id="add-attribute" type="button">添加更多属性</button><button id="remove-attribute" type="button" hidden>移除最后一项</button></div></section>
+<section class="card"><h2>属性与 Final Damage（FD）</h2><p class="muted">填写每 1% 或每 1 点属性带来的 FD 提升（%）。例如，1% 暴伤增加约 0.30% FD，就填 0.30。</p><div id="weights" class="weights"></div><div class="toolbar"><button id="add-attribute" type="button">添加更多属性</button><button id="remove-attribute" type="button" hidden>移除最后一项</button><button id="reset-fd" type="button">使用截图 FD 默认值</button></div></section>
 <section class="card"><h2>当前核心</h2><p class="muted">按主词条、副词条 1、副词条 2 填等级。</p><div id="cores"></div>
 <div class="toolbar"><button class="primary" type="submit">开始计算</button><button type="button" id="undo" disabled>撤销上一步</button><button type="button" id="example">载入示例</button></div><p id="message" role="alert"></p>
 </section>
@@ -419,7 +419,16 @@ function restoreDraft() {
   }
   if (!values || typeof values!=='object') return
   const count=Array.from({length:maxAttributes},(_,i)=>values['type-'+i]).filter(type=>typeof type==='string').length
-  resizeAttributes(Math.max(3,count))
+  const previousDefaults=[['crit',10],['attack',1],['stat',.04]]
+  const migrate=count===3 && previousDefaults.every(([type,weight],i)=>
+    values['type-'+i]===type && Number(values['weight-'+i])===weight)
+  if (migrate) {
+    for (const [i,attribute] of example.attributes.entries()) {
+      values['type-'+i]=attribute.type
+      values['weight-'+i]=String(attribute.weight)
+    }
+  }
+  resizeAttributes(migrate ? example.attributes.length : Math.max(3,count))
   for (const field of draftFields()) {
     const value = values[field.id]
     if (field.type==='checkbox') {
@@ -433,6 +442,7 @@ function restoreDraft() {
   for (let i=0;i<romans.length;i++) {
     document.querySelector('#saved-details-'+i).open=document.querySelector('#enable-'+i).checked
   }
+  if (migrate) saveDraft()
 }
 function sync() {
   for (let i=0;i<attributeCount;i++) {
@@ -453,14 +463,17 @@ function sync() {
     document.querySelector('#rank-'+i).textContent = `总等级 ${total} / 20`
   }
 }
-function write(state) {
-  budgetField.value = state.budget
-  eventField.checked = state.event
-  resizeAttributes(state.attributes.length)
-  state.attributes.forEach((a,i)=>{
+function writeAttributes(attributes) {
+  resizeAttributes(attributes.length)
+  attributes.forEach((a,i)=>{
     document.querySelector('#type-'+i).value=a.type
     document.querySelector('#weight-'+i).value=a.weight
   })
+}
+function write(state) {
+  budgetField.value = state.budget
+  eventField.checked = state.event
+  writeAttributes(state.attributes)
   state.cores.forEach((core,i)=>{
     document.querySelector('#enable-'+i).checked=!!core.saved
     document.querySelector('#saved-details-'+i).open=!!core.saved
@@ -699,6 +712,10 @@ function onSetupChange() {
 form.addEventListener('input',onSetupChange)
 addButton.onclick=()=>{resizeAttributes(attributeCount+1);onSetupChange()}
 removeButton.onclick=()=>{resizeAttributes(attributeCount-1);onSetupChange()}
+document.querySelector('#reset-fd').onclick=()=>{
+  writeAttributes(example.attributes)
+  onSetupChange()
+}
 trackUndo.onclick=()=>undo.click()
 undo.onclick=()=>{
   const state=history.pop()
