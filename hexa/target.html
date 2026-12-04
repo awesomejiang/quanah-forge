@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="按碎片预算计算一颗 HEXA 属性核心达到目标主词条等级的最高概率。">
+<title>设定主词条等级 · 六转属性洗炼</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<header>
+<p><a href="../">Mapea 工坊</a></p>
+<div class="brand">MAPLESTORY GMS / HEXA STAT</div>
+<h1>六转属性洗炼</h1>
+</header>
+<nav class="hexa-tabs" aria-label="六转计算工具"><a href="./">逐步洗炼计算器</a><a href="target.html" aria-current="page">设定主词条等级</a></nav>
+<div class="target-grid">
+<section class="card">
+<h2>单核心目标</h2>
+<p class="muted">从 0/0/0 开始。主词条达到目标等级即可收手。</p>
+<form id="target-form">
+<div class="input-row">
+<label>碎片预算<input id="target-budget" type="number" min="0" max="100000" step="1" value="6000" required></label>
+<label>目标主词条等级<input id="target-goal" type="number" min="1" max="10" step="1" value="9" required></label>
+</div>
+<label class="check"><input id="target-event" type="checkbox"> Sunny Sunday 主词条强化活动</label>
+<button type="submit" class="primary">计算达标策略</button>
+</form>
+</section>
+<section id="target-results" class="card result" hidden aria-label="达标概率与策略">
+<div id="target-summary" aria-live="polite"></div>
+<div id="target-action" class="next-action" aria-live="polite"></div>
+<p id="target-comparison" class="muted"></p>
+<div id="target-actions" class="target-actions"></div>
+<div class="toolbar"><button id="target-undo" type="button" disabled>撤销上一步</button></div>
+</section>
+</div>
+<details class="rule"><summary>目标和重置规则</summary>
+<p>计算器根据剩余碎片与三个词条的等级，比较继续强化和重置能带来的最终达标概率。核心总等级达到 10 才能重置，重置按不扣碎片计算。</p>
+</details>
+</main>
+<script src="target.js"></script>
+</body>
+</html>
